@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>เกมเปิดแผ่นป้าย — มินิมอล</title>
+<style>
+  :root{
+    --bg:#f7f7f8;
+    --card-bg:#ffffff;
+    --muted:#9aa0a6;
+    --accent:#111111;
+    --gap:12px;
+    --card-radius:10px;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    font-family:system-ui,-apple-system,Segoe UI,Roboto,"Noto Sans Thai","Helvetica Neue",Arial;
+    background:var(--bg);
+    color:var(--accent);
+    -webkit-font-smoothing:antialiased;
+    -moz-osx-font-smoothing:grayscale;
+    padding:20px;
+  }
+  .container{
+    max-width:920px;
+    margin:0 auto;
+  }
+  header{
+    display:flex;
+    gap:12px;
+    align-items:center;
+    justify-content:space-between;
+    margin-bottom:18px;
+  }
+  .title{
+    display:flex;
+    flex-direction:column;
+  }
+  h1{font-size:18px;margin:0 0 2px 0}
+  p.sub{margin:0;color:var(--muted);font-size:13px}
+  .controls{
+    display:flex;
+    gap:8px;
+    align-items:center;
+  }
+  button, label.upload{
+    background:var(--card-bg);
+    border:1px solid #e6e6e6;
+    padding:8px 12px;
+    border-radius:8px;
+    cursor:pointer;
+    font-size:14px;
+  }
+  label.upload{display:inline-flex;align-items:center;gap:8px}
+  input[type=file]{display:none}
+  .small{font-size:13px;color:var(--muted)}
+  main{background:transparent;padding-top:6px}
+  .meta{display:flex;gap:12px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+  .grid{
+    display:grid;
+    grid-template-columns: repeat(4,1fr);
+    gap:var(--gap);
+  }
+  @media (max-width:600px){
+    .grid{grid-template-columns: repeat(4,1fr); gap:10px}
+  }
+  .card{
+    perspective:1000px;
+    width:100%;
+    aspect-ratio: 4 / 3.6;
+  }
+  .inner{
+    position:relative;
+    width:100%;
+    height:100%;
+    transform-style:preserve-3d;
+    transition: transform 600ms cubic-bezier(.2,.9,.3,1);
+    border-radius:var(--card-radius);
+  }
+  .card.open .inner{transform:rotateY(180deg)}
+  .face{
+    position:absolute;
+    inset:0;
+    backface-visibility:hidden;
+    border-radius:var(--card-radius);
+    overflow:hidden;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  .front{
+    background:linear-gradient(180deg,#ffffff,#fbfbfb);
+    border:1px solid #e6e6e6;
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+    padding:12px;
+    justify-content:center;
+  }
+  .num{
+    width:44px;height:44px;border-radius:8px;
+    display:flex;align-items:center;justify-content:center;
+    font-weight:700;font-size:16px;background:#f2f2f2;color:var(--accent);
+    box-shadow:inset 0 -2px 0 rgba(0,0,0,0.02);
+  }
+  .label{font-size:13px;color:var(--muted)}
+  .back{
+    transform:rotateY(180deg);
+    background:var(--card-bg);
+    border:1px solid #e6e6e6;
+  }
+  .back img{
+    width:100%;height:100%;object-fit:cover;display:block;
+  }
+  .back .empty{
+    display:flex;align-items:center;justify-content:center;height:100%;color:var(--muted);font-size:13px;padding:10px;text-align:center;
+  }
+  .actions{display:flex;gap:8px;align-items:center}
+  .danger{border-color:#ffdbdb}
+  footer{margin-top:14px;color:var(--muted);font-size:13px;text-align:center}
+  /* subtle focus */
+  button:focus, label.upload:focus {outline:3px solid rgba(17,17,17,0.06); outline-offset:2px}
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="title">
+      <h1>เกมเปิดแผ่นป้าย (มินิมอล)</h1>
+      <p class="sub">คลิกป้ายเพื่อเปิดภาพ — อัปโหลดภาพทีละรูป แล้วกด "สับ & เริ่ม" หรือรีเซ็ตเมื่อจบรอบ</p>
+    </div>
+    <div class="controls">
+      <label class="upload" title="อัปโหลดภาพทีละไฟล์">
+        อัปโหลดภาพ
+        <input id="fileInput" type="file" accept="image/*" />
+      </label>
+      <button id="shuffleBtn">สับ &amp; เริ่ม</button>
+      <button id="resetBtn" class="danger">รีเซ็ตเกม</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="meta">
+      <div class="small">ภาพที่อัปโหลด: <strong id="count">0</strong> / 20</div>
+      <div class="small">สถานะ: <span id="status">รออัปโหลด</span></div>
+    </div>
+
+    <div class="grid" id="grid" aria-live="polite">
+      <!-- 20 cards -->
+    </div>
+
+    <footer>
+      เว็บนี้ทำงานแบบ **ปลอดภัย** — ข้อมูลทั้งหมดอยู่ในเครื่องคุณ (เบราว์เซอร์) ไม่ได้ส่งออกไปไหน
+    </footer>
+  </main>
+</div>
+
+<script>
+(function(){
+  const MAX = 20;
+  const grid = document.getElementById('grid');
+  const fileInput = document.getElementById('fileInput');
+  const countEl = document.getElementById('count');
+  const statusEl = document.getElementById('status');
+  const shuffleBtn = document.getElementById('shuffleBtn');
+  const resetBtn = document.getElementById('resetBtn');
+
+  // Data structures
+  let pool = []; // uploaded images as dataURLs
+  let assignment = new Array(MAX).fill(null); // index->pool index or null
+  let opened = new Array(MAX).fill(false);
+
+  // build grid
+  function buildGrid(){
+    grid.innerHTML = '';
+    for(let i=0;i<MAX;i++){
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.dataset.index = i;
+      card.innerHTML = `
+        <div class="inner">
+          <div class="face front">
+            <div style="display:flex;flex-direction:column;align-items:center;gap:8px">
+              <div class="num">${i+1}</div>
+              <div class="label">ป้าย ${i+1}</div>
+            </div>
+          </div>
+          <div class="face back">
+            <div class="empty">ยังไม่มีภาพ</div>
+          </div>
+        </div>
+      `;
+      card.addEventListener('click', onCardClick);
+      grid.appendChild(card);
+    }
+  }
+
+  function onCardClick(e){
+    const card = e.currentTarget;
+    const i = Number(card.dataset.index);
+    // only flip one card at a time - allow repeated flips
+    card.classList.toggle('open');
+    // show assigned image if any
+    const back = card.querySelector('.back');
+    const faceInner = card.querySelector('.inner');
+    const imgIndex = assignment[i];
+    if(imgIndex != null && pool[imgIndex]){
+      // set image if not set or if toggled open
+      if(!back.querySelector('img')){
+        const img = document.createElement('img');
+        img.src = pool[imgIndex];
+        back.innerHTML = '';
+        back.appendChild(img);
+      }
+    } else {
+      back.innerHTML = '<div class="empty">ยังไม่มีภาพ</div>';
+    }
+  }
+
+  fileInput.addEventListener('change', async (ev)=>{
+    const file = ev.target.files && ev.target.files[0];
+    if(!file) return;
+    if(!file.type.startsWith('image/')) {
+      alert('รองรับเฉพาะไฟล์รูปภาพเท่านั้น');
+      fileInput.value = '';
+      return;
+    }
+    if(pool.length >= MAX){
+      alert('อัปโหลดครบแล้ว (20 รูป)');
+      fileInput.value = '';
+      return;
+    }
+    statusEl.textContent = 'กำลังอ่านไฟล์...';
+    const dataUrl = await readFileAsDataURL(file);
+    pool.push(dataUrl);
+    countEl.textContent = pool.length;
+    statusEl.textContent = 'พร้อม — อย่าลืมกด "สับ & เริ่ม" เพื่อแจกภาพให้ป้าย';
+    fileInput.value = '';
+  });
+
+  function readFileAsDataURL(file){
+    return new Promise((res,rej)=>{
+      const r = new FileReader();
+      r.onload = ()=>res(r.result);
+      r.onerror = ()=>rej(new Error('อ่านไฟล์ไม่สำเร็จ'));
+      r.readAsDataURL(file);
+    });
+  }
+
+  function shuffleAndAssign(){
+    // create array of positions 0..MAX-1
+    const positions = Array.from({length:MAX},(_,i)=>i);
+    // create array of pool indices and pad with nulls if fewer than MAX
+    const poolIndices = pool.map((_,i)=>i);
+    while(poolIndices.length < MAX) poolIndices.push(null);
+    // shuffle poolIndices
+    for(let i=poolIndices.length-1;i>0;i--){
+      const j = Math.floor(Math.random()*(i+1));
+      [poolIndices[i], poolIndices[j]] = [poolIndices[j], poolIndices[i]];
+    }
+    // assign to positions
+    assignment = positions.map((p,idx)=>poolIndices[idx] ?? null);
+    // reset opened states and card visuals
+    opened = new Array(MAX).fill(false);
+    // update backs to empty (so images are set when opened)
+    document.querySelectorAll('.card').forEach(c=>{
+      c.classList.remove('open');
+      const back = c.querySelector('.back');
+      back.innerHTML = '<div class="empty">ยังไม่มีภาพ</div>';
+    });
+    statusEl.textContent = 'เริ่มเกมแล้ว — คลิกป้ายเพื่อเปิดภาพ';
+  }
+
+  function resetGame(){
+    if(!confirm('รีเซ็ตจะล้างภาพทั้งหมดที่อัปโหลดและสถานะเกม แน่ใจหรือไม่?')) return;
+    pool = [];
+    assignment = new Array(MAX).fill(null);
+    opened = new Array(MAX).fill(false);
+    countEl.textContent = '0';
+    statusEl.textContent = 'รีเซ็ตเรียบร้อย — อัปโหลดภาพใหม่ได้';
+    document.querySelectorAll('.card').forEach(c=>{
+      c.classList.remove('open');
+      const back = c.querySelector('.back');
+      back.innerHTML = '<div class="empty">ยังไม่มีภาพ</div>';
+    });
+  }
+
+  shuffleBtn.addEventListener('click', ()=>{
+    if(pool.length === 0){
+      if(!confirm('ยังไม่มีภาพอัปโหลดเลย — ต้องการเริ่มโดยไม่มีภาพหรือไม่?')) return;
+    }
+    shuffleAndAssign();
+  });
+
+  resetBtn.addEventListener('click', resetGame);
+
+  // initialize
+  buildGrid();
+
+  // Accessibility: allow opening with Enter/Space
+  grid.addEventListener('keydown', (e)=>{
+    if(e.target && e.target.classList && e.target.classList.contains('card')){
+      if(e.key === 'Enter' || e.key === ' '){
+        e.preventDefault();
+        e.target.click();
+      }
+    }
+  });
+
+  // make cards focusable
+  document.querySelectorAll('.card').forEach(c=>{
+    c.setAttribute('tabindex','0');
+  });
+
+  // Note: All data stays in browser memory (no upload to server).
+})();
+</script>
+</body>
+</html>
